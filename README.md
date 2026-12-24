@@ -47,6 +47,11 @@ Name the branch `main`: there are no version tags until rule.codes' packages hav
 
 The original's tests are here unchanged, the Objective-C ones included. Valet keeps its items in the data protection keychain, which Apple opens only to a signed app with an entitlement. In a test process without one, such as `swift test`, the tests that need it either return at once, as the original wrote them, or fail, for the original as for this fork. `Tests/Adapter` holds this fork's own tests, some of which read and write the login keychain. `Tests/Header` lets the Objective-C tests find the module under SwiftPM.
 
+In a signed app on macOS 27, on 24 December 2026, the original passed all 227 of its tests and this fork passed 218. The other 9 have no result for this fork: they ask for a password or a fingerprint, and their run was stopped before it was over. They are:
+
+- in `SecureEnclaveIntegrationTests`: `test_secureEnclaveValetsWithEqualConfiguration_canAccessSameData`, `test_secureEnclaveValetsWithDifferingAccessControl_canNotAccessSameData`, `test_secureEnclaveSharedGroupValetsWithDifferingIdentifiers_canNotAccessSameData`;
+- in `SinglePromptSecureEnclaveIntegrationTests`: `test_SinglePromptSecureEnclaveValetsWithEqualConfiguration_canAccessSameData`, `test_SinglePromptSecureEnclaveValetsWithDifferingAccessControl_canNotAccessSameData`, `test_SinglePromptSecureEnclaveValetsWithDifferingIdentifiers_canNotAccessSameData`, `test_allKeys`, `test_migrateObjectsFromValet_migratesSuccessfullyToSecureEnclave`, `test_migrateObjectsFromValet_migratesSuccessfullyAfterCanAccessKeychainCalls`.
+
 No rule.codes package depends on this one.
 
 ## License
