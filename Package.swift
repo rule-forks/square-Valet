@@ -25,5 +25,18 @@ let package = Package(
                 .swiftLanguageMode(.v6),
             ]
         ),
+        .testTarget(
+            name: "ValetTests",
+            dependencies: ["Valet"],
+            path: "Tests",
+            exclude: ["Info.plist", "ValetObjectiveCBridgeTests", "Header"],
+            sources: ["ValetTests", "ValetIntegrationTests"]
+        ),
+        .testTarget(
+            name: "ValetObjectiveCBridgeTests",
+            dependencies: ["Valet"],
+            path: "Tests/ValetObjectiveCBridgeTests",
+            cSettings: [.headerSearchPath("../Header")]
+        ),
     ]
 )
