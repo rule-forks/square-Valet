@@ -13,11 +13,18 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: its layout, not what it does.
+//
 
 import Foundation
 
-
 final class WeakStorage<T: AnyObject>: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private let identifierToValetMap = NSMapTable<NSString, T>.strongToWeakObjects()
+}
+
+extension WeakStorage {
     subscript(_ key: String) -> T? {
         get {
             lock.withLock {
@@ -30,7 +37,4 @@ final class WeakStorage<T: AnyObject>: @unchecked Sendable {
             }
         }
     }
-
-    private let lock = NSLock()
-    private let identifierToValetMap = NSMapTable<NSString, T>.strongToWeakObjects()
 }

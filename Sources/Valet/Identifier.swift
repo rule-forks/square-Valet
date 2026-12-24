@@ -13,29 +13,27 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: its layout, not what it does.
+//
 
 import Foundation
 
-
 public struct Identifier: CustomStringConvertible, Sendable {
-    
-    // MARK: Initialization
-    
+
     public init?(nonEmpty string: String?) {
-        guard let string = string, !string.isEmpty else {
+        guard let string, !string.isEmpty else {
             return nil
         }
-        
+
         backingString = string
     }
-    
-    // MARK: CustomStringConvertible
-    
+
+    private let backingString: String
+}
+
+extension Identifier {
+
     public var description: String {
         backingString
     }
-    
-    // MARK: Private Properties
-    
-    private let backingString: String
 }

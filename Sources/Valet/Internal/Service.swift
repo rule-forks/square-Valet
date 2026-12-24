@@ -13,75 +13,69 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: it stands on rule.codes' keychain.
+//
 
 import Foundation
-
+import Keychain
 
 enum Service: CustomStringConvertible, Equatable, Sendable {
     case standard(Identifier, Configuration)
     case sharedGroup(SharedGroupIdentifier, Identifier?, Configuration)
     case standardOverride(service: Identifier, Configuration)
     case sharedGroupOverride(service: SharedGroupIdentifier, Configuration)
+}
 
-    // MARK: Equatable
-    
-    static func ==(lhs: Service, rhs: Service) -> Bool {
+extension Service {
+
+    static func == (lhs: Service, rhs: Service) -> Bool {
         lhs.description == rhs.description
     }
 
-    // MARK: CustomStringConvertible
-    
     var description: String {
         secService
     }
-
-    // MARK: Internal Static Methods
 
     static func standard(with configuration: Configuration, identifier: Identifier, accessibilityDescription: String) -> String {
         "VAL_\(configuration.description)_initWithIdentifier:accessibility:_\(identifier)_\(accessibilityDescription)"
     }
 
     static func sharedGroup(with configuration: Configuration, groupIdentifier: SharedGroupIdentifier, identifier: Identifier?, accessibilityDescription: String) -> String {
-        if let identifier = identifier {
-            return "VAL_\(configuration.description)_initWithSharedAccessGroupIdentifier:accessibility:_\(groupIdentifier.groupIdentifier)_\(identifier)_\(accessibilityDescription)"
-        } else {
+        guard let identifier else {
             return "VAL_\(configuration.description)_initWithSharedAccessGroupIdentifier:accessibility:_\(groupIdentifier.groupIdentifier)_\(accessibilityDescription)"
         }
+        return "VAL_\(configuration.description)_initWithSharedAccessGroupIdentifier:accessibility:_\(groupIdentifier.groupIdentifier)_\(identifier)_\(accessibilityDescription)"
     }
 
     static func sharedGroup(with configuration: Configuration, explicitlySetIdentifier identifier: Identifier, accessibilityDescription: String) -> String {
         "VAL_\(configuration.description)_initWithSharedAccessGroupIdentifier:accessibility:_\(identifier)_\(accessibilityDescription)"
     }
 
-    // MARK: Internal Methods
-    
-    func generateBaseQuery() -> [String : AnyHashable] {
-        var baseQuery: [String : AnyHashable] = [
-            kSecClass as String : kSecClassGenericPassword as String,
-            kSecAttrService as String : secService,
+    func generateBaseQuery() -> [String: AnyHashable] {
+        var baseQuery: [String: AnyHashable] = [
+            kSecClass as String: kSecClassGenericPassword as String,
+            kSecAttrService as String: secService,
         ]
 
-        if #available(iOS 13.0, tvOS 13.0, watchOS 6.0, macOS 10.15, *) {
-            baseQuery[kSecUseDataProtectionKeychain as String] = true
-        }
+        baseQuery[kSecUseDataProtectionKeychain as String] = true
 
         let configuration: Configuration
         switch self {
-        case let .standard(_, desiredConfiguration):
+        case .standard(_, let desiredConfiguration):
             configuration = desiredConfiguration
-            
-        case let .sharedGroup(groupIdentifier, _, desiredConfiguration):
+
+        case .sharedGroup(let groupIdentifier, _, let desiredConfiguration):
             baseQuery[kSecAttrAccessGroup as String] = groupIdentifier.description
             configuration = desiredConfiguration
 
-        case let .standardOverride(_, desiredConfiguration):
+        case .standardOverride(_, let desiredConfiguration):
             configuration = desiredConfiguration
 
-        case let .sharedGroupOverride(identifier, desiredConfiguration):
+        case .sharedGroupOverride(let identifier, let desiredConfiguration):
             baseQuery[kSecAttrAccessGroup as String] = identifier.description
             configuration = desiredConfiguration
         }
-        
+
         switch configuration {
         case .valet:
             baseQuery[kSecAttrAccessible as String] = configuration.accessibility.secAccessibilityAttribute
@@ -90,47 +84,81 @@ enum Service: CustomStringConvertible, Equatable, Sendable {
             baseQuery[kSecAttrSynchronizable as String] = true
             baseQuery[kSecAttrAccessible as String] = configuration.accessibility.secAccessibilityAttribute
 
-        case let .secureEnclave(desiredAccessControl),
-             let .singlePromptSecureEnclave(desiredAccessControl):
-            // Note that kSecAttrAccessControl and kSecAttrAccessible are mutually exclusive.
+        case .secureEnclave(let desiredAccessControl),
+            .singlePromptSecureEnclave(let desiredAccessControl):
             baseQuery[kSecAttrAccessControl as String] = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, desiredAccessControl.secAccessControl, nil)
         }
-        
+
         return baseQuery
     }
-    
-    // MARK: Private Methods
-    
+
+    var slice: Slice {
+        let group: String?
+        let configuration: Configuration
+        switch self {
+        case .standard(_, let desired), .standardOverride(_, let desired):
+            (group, configuration) = (nil, desired)
+
+        case .sharedGroup(let identifier, _, let desired), .sharedGroupOverride(let identifier, let desired):
+            (group, configuration) = (identifier.description, desired)
+        }
+
+        switch configuration {
+        case .valet(let accessibility):
+            return Slice(
+                service: Keychain.Service(name: secService, scope: .protected(group: group, accessibility: accessibility.stored)),
+                access: nil
+            )
+
+        case .iCloud(let accessibility):
+            return Slice(
+                service: Keychain.Service(
+                    name: secService,
+                    scope: .protected(group: group, synchronized: true, accessibility: accessibility.accessibility.stored)
+                ),
+                access: nil
+            )
+
+        case .secureEnclave(let control), .singlePromptSecureEnclave(let control):
+            return Slice(
+                service: Keychain.Service(name: secService, scope: .protected(group: group)),
+                access: Keychain.Access(control.requirement, accessibility: .passcodeThisDevice)
+            )
+        }
+    }
+
     private var secService: String {
         var service: String
         switch self {
-        case let .standard(identifier, configuration):
+        case .standard(let identifier, let configuration):
             service = Service.standard(with: configuration, identifier: identifier, accessibilityDescription: configuration.accessibility.description)
-        case let .sharedGroup(groupIdentifier, identifier, configuration):
+
+        case .sharedGroup(let groupIdentifier, let identifier, let configuration):
             service = Service.sharedGroup(with: configuration, groupIdentifier: groupIdentifier, identifier: identifier, accessibilityDescription: configuration.accessibility.description)
-        case let .standardOverride(identifier, _):
+
+        case .standardOverride(let identifier, _):
             service = identifier.description
-        case let .sharedGroupOverride(identifier, _):
+
+        case .sharedGroupOverride(let identifier, _):
             service = identifier.groupIdentifier
         }
 
         switch self {
-        case let .standard(_, configuration),
-             let .sharedGroup(_, _, configuration):
+        case .standard(_, let configuration),
+            .sharedGroup(_, _, let configuration):
             switch configuration {
             case .valet, .iCloud:
-                // Nothing to do here.
                 break
 
-            case let .secureEnclave(accessControl),
-                 let .singlePromptSecureEnclave(accessControl):
+            case .secureEnclave(let accessControl),
+                .singlePromptSecureEnclave(let accessControl):
                 service += accessControl.description
             }
 
             return service
 
         case .standardOverride,
-             .sharedGroupOverride:
+            .sharedGroupOverride:
             return service
         }
     }

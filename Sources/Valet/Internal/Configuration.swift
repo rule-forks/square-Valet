@@ -13,53 +13,61 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: its layout, not what it does.
+//
 
 import Foundation
-
 
 enum Configuration: CustomStringConvertible, Sendable {
     case valet(Accessibility)
     case iCloud(CloudAccessibility)
     case secureEnclave(SecureEnclaveAccessControl)
     case singlePromptSecureEnclave(SecureEnclaveAccessControl)
+}
 
-    // MARK: CustomStringConvertible
-    
+extension Configuration {
+
     var description: String {
         switch self {
         case .valet:
             return "VALValet"
+
         case .iCloud:
             return "VALSynchronizableValet"
+
         case .secureEnclave:
             return "VALSecureEnclaveValet"
+
         case .singlePromptSecureEnclave:
             return "VALSinglePromptSecureEnclaveValet"
         }
     }
-    
-    // MARK: Internal Properties
-    
+
     var accessibility: Accessibility {
         switch self {
-        case let .valet(accessibility):
+        case .valet(let accessibility):
             return accessibility
-        case let .iCloud(cloudAccessibility):
+
+        case .iCloud(let cloudAccessibility):
             return cloudAccessibility.accessibility
+
         case .secureEnclave, .singlePromptSecureEnclave:
             return Accessibility.whenPasscodeSetThisDeviceOnly
         }
     }
-    
+
     var prettyDescription: String {
         let configurationDescription: String = {
             switch self {
             case .valet:
                 return "(Valet)"
+
             case .iCloud:
                 return "(iCloud)"
+
             case .secureEnclave:
                 return "(Secure Enclave)"
+
             case .singlePromptSecureEnclave:
                 return "(Single Prompt)"
             }

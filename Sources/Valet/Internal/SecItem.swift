@@ -13,9 +13,10 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: it stands on rule.codes' keychain.
+//
 
 import Foundation
-
 
 func execute<ReturnType>(in lock: NSLock, block: () throws -> ReturnType) rethrows -> ReturnType {
     lock.lock()
@@ -25,131 +26,40 @@ func execute<ReturnType>(in lock: NSLock, block: () throws -> ReturnType) rethro
     return try block()
 }
 
-
 final class SecItem {
-        
-    // MARK: Internal Class Methods
-    
-    static func copy<DesiredType>(matching query: [String : AnyHashable]) throws(KeychainError) -> DesiredType {
+}
+
+extension SecItem {
+
+    static func copy<DesiredType>(matching query: [String: AnyHashable]) throws(KeychainError) -> DesiredType {
         if query.isEmpty {
             assertionFailure("Must provide a query with at least one item")
-        }
-        
-        var status = errSecNotAvailable
-        var result: AnyObject? = nil
-        execute(in: secItemLock) {
-            status = SecItemCopyMatching(query as CFDictionary, &result)
-        }
-        
-        if status == errSecSuccess {
-            if let result = result as? DesiredType {
-                return result
-                
-            } else {
-                // The query failed to pull out a value object of the desired type, but did find metadata matching this query.
-                // This can happen because either the query didn't ask for return data via [kSecReturnData : true], or because a metadata-only item existed in the keychain.
-                throw KeychainError.itemNotFound
-            }
-            
-        } else {
-            throw KeychainError(status: status)
-        }
-    }
-    
-    static func performCopy(matching query: [String : AnyHashable]) -> OSStatus {
-        guard !query.isEmpty else {
-            // Must provide a query with at least one item
-            return errSecParam
-        }
-        
-        var status = errSecNotAvailable
-        execute(in: secItemLock) {
-            status = SecItemCopyMatching(query as CFDictionary, nil)
         }
 
-        return status
-    }
-    
-    static func add(attributes: [String : AnyHashable]) throws(KeychainError) {
-        if attributes.isEmpty {
-            assertionFailure("Must provide attributes with at least one item")
-        }
-        
-        var status = errSecNotAvailable
         var result: AnyObject? = nil
-        execute(in: secItemLock) {
-            status = SecItemAdd(attributes as CFDictionary, &result)
-        }
-        
-        switch status {
-        case errSecSuccess:
-            // We're done!
-            break
-        default:
-            throw KeychainError(status: status)
-        }
+        let status = unsafe SecItemCopyMatching(query as CFDictionary, &result)
+
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+        guard let result = result as? DesiredType else { throw KeychainError.itemNotFound }
+        return result
     }
-    
-    static func update(attributes: [String : AnyHashable], forItemsMatching query: [String : AnyHashable]) throws(KeychainError) {
-        if attributes.isEmpty {
-            assertionFailure("Must provide attributes with at least one item")
-        }
-        
+
+    static func deleteItems(matching query: [String: AnyHashable]) throws(KeychainError) {
         if query.isEmpty {
             assertionFailure("Must provide a query with at least one item")
         }
-        
-        var status = errSecNotAvailable
-        execute(in: secItemLock) {
-            status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        }
-        
-        switch status {
-        case errSecSuccess:
-            // We're done!
-            break
-        default:
-            throw KeychainError(status: status)
-        }
-    }
-    
-    static func deleteItems(matching query: [String : AnyHashable]) throws(KeychainError) {
-        if query.isEmpty {
-            assertionFailure("Must provide a query with at least one item")
-        }
-        
+
         var secItemQuery = query
         #if os(macOS)
-            // This line must exist on OS X, but must not exist on iOS.
             secItemQuery[kSecMatchLimit as String] = kSecMatchLimitAll
         #endif
-        var status = errSecNotAvailable
-        execute(in: secItemLock) {
-            status = SecItemDelete(secItemQuery as CFDictionary)
-        }
-        
-        if status == errSecSuccess {
-            // We're done!
-            
-        } else {
-            switch KeychainError(status: status) {
-            case .couldNotAccessKeychain:
-                throw KeychainError.couldNotAccessKeychain
+        let status = SecItemDelete(secItemQuery as CFDictionary)
 
-            case .missingEntitlement:
-                throw KeychainError.missingEntitlement
-
-            case .emptyKey,
-                 .emptyValue,
-                 .itemNotFound,
-                 .userCancelled:
-                // We succeeded as long as we can confirm that the item is not in the keychain.
-                break
-            }
+        guard status != errSecSuccess else { return }
+        switch KeychainError(status: status) {
+        case .couldNotAccessKeychain: throw .couldNotAccessKeychain
+        case .missingEntitlement: throw .missingEntitlement
+        case .emptyKey, .emptyValue, .itemNotFound, .userCancelled: break
         }
     }
-    
-    // MARK: Private Properties
-    
-    private static let secItemLock = NSLock()
 }

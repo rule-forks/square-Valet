@@ -13,21 +13,15 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: its layout, not what it does.
+//
 
 import Foundation
 
-
 public struct SharedGroupIdentifier: CustomStringConvertible, Sendable {
 
-    // MARK: Initialization
-
-    /// A representation of a shared access group identifier.
-    /// - Parameters:
-    ///   - appIDPrefix: The application's App ID prefix. This string can be found by inspecting the application's provisioning profile, or viewing the application's App ID Configuration on developer.apple.com. This string must not be empty.
-    ///   - groupIdentifier: An identifier that cooresponds to a value in keychain-access-groups in the application's Entitlements file. This string must not be empty.
-    /// - SeeAlso: https://developer.apple.com/documentation/security/keychain_services/keychain_items/sharing_access_to_keychain_items_among_a_collection_of_apps
     public init?(appIDPrefix: String, nonEmptyGroup groupIdentifier: String?) {
-        guard !appIDPrefix.isEmpty, let groupIdentifier = groupIdentifier, !groupIdentifier.isEmpty else {
+        guard !appIDPrefix.isEmpty, let groupIdentifier, !groupIdentifier.isEmpty else {
             return nil
         }
 
@@ -35,43 +29,35 @@ public struct SharedGroupIdentifier: CustomStringConvertible, Sendable {
         self.groupIdentifier = groupIdentifier
     }
 
-    /// A representation of a shared app group identifier.
-    /// - Parameters:
-    ///   - groupPrefix: On iOS, iPadOS, watchOS, and tvOS, this prefix must equal "group". On macOS, this prefix is the application's App ID prefix, which can be found by inspecting the application's provisioning profile, or viewing the application's App ID Configuration on developer.apple.com. This string must not be empty.
-    ///   - groupIdentifier: An identifier that corresponds to a value in com.apple.security.application-groups in the application's Entitlements file. This string must not be empty.
-    /// - SeeAlso: https://developer.apple.com/documentation/security/keychain_services/keychain_items/sharing_access_to_keychain_items_among_a_collection_of_apps
     public init?(groupPrefix: String, nonEmptyGroup groupIdentifier: String?) {
         #if os(macOS)
-        guard !groupPrefix.isEmpty, let groupIdentifier = groupIdentifier, !groupIdentifier.isEmpty else {
-            return nil
-        }
+            guard !groupPrefix.isEmpty, let groupIdentifier, !groupIdentifier.isEmpty else {
+                return nil
+            }
         #else
-        guard groupPrefix == Self.appGroupPrefix, let groupIdentifier = groupIdentifier, !groupIdentifier.isEmpty else {
-            return nil
-        }
+            guard groupPrefix == Self.appGroupPrefix, let groupIdentifier, !groupIdentifier.isEmpty else {
+                return nil
+            }
         #endif
 
         self.prefix = groupPrefix
         self.groupIdentifier = groupIdentifier
     }
 
-    // MARK: CustomStringConvertible
+    let prefix: String
+    let groupIdentifier: String
+}
+
+extension SharedGroupIdentifier {
 
     public var description: String {
         prefix + "." + groupIdentifier
     }
 
-    // MARK: Internal Properties
-
-    let prefix: String
-    let groupIdentifier: String
-
     var asIdentifier: Identifier {
-        // It is safe to force unwrap because we've already validated that our description is non-empty.
-        Identifier(nonEmpty: description)!
+        guard let identifier = Identifier(nonEmpty: description) else { preconditionFailure("a prefix is never empty") }
+        return identifier
     }
-
-    // MARK: Private Static Properties
 
     private static let appGroupPrefix = "group"
 }

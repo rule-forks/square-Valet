@@ -13,26 +13,22 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: its layout, not what it does.
+//
 
 import Foundation
 
-
 @objc(VALMigrationResult)
-public enum MigrationError: Int, CaseIterable, CustomStringConvertible, Error, Equatable, Sendable {
-    /// Migration failed because the keychain query was not valid.
+public enum MigrationError: Int, CaseIterable, CustomStringConvertible, Swift.Error, Equatable, Sendable {
     case invalidQuery
-    /// Migration failed because a key staged for migration was invalid.
     case keyToMigrateInvalid
-    /// Migration failed because some data staged for migration was invalid.
     case dataToMigrateInvalid
-    /// Migration failed because two equivalent keys were staged for migration.
     case duplicateKeyToMigrate
-    /// Migration failed because a key staged for migration duplicates a key already managed by Valet.
     case keyToMigrateAlreadyExistsInValet
-    /// Migration failed because removing the migrated data from the keychain failed.
     case removalFailed
+}
 
-    // MARK: CustomStringConvertible
+extension MigrationError {
 
     public var description: String {
         switch self {

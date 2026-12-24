@@ -13,42 +13,40 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: its layout, not what it does.
+//
 
 import Foundation
 
-
 @objc(VALKeychainError)
-public enum KeychainError: Int, CaseIterable, CustomStringConvertible, Error, Equatable, Sendable {
-    /// The keychain could not be accessed.
+public enum KeychainError: Int, CaseIterable, CustomStringConvertible, Swift.Error, Equatable, Sendable {
     case couldNotAccessKeychain
-    /// User dismissed the user-presence prompt.
     case userCancelled
-    /// No data was found for the requested key.
     case itemNotFound
-    /// The application does not have the proper entitlements to perform the requested action.
-    /// This may be due to an Apple Keychain bug. As a workaround try running on a device that is not attached to a debugger.
-    /// - SeeAlso: https://forums.developer.apple.com/forums/thread/4743
     case missingEntitlement
-    /// The key provided is empty.
     case emptyKey
-    /// The value provided is empty.
     case emptyValue
 
     init(status: OSStatus) {
         switch status {
         case errSecItemNotFound:
             self = .itemNotFound
+
         case errSecUserCanceled,
-             errSecAuthFailed:
+            errSecAuthFailed:
             self = .userCancelled
+
         case errSecMissingEntitlement:
             self = .missingEntitlement
+
         default:
             self = .couldNotAccessKeychain
         }
     }
 
-    // MARK: CustomStringConvertible
+}
+
+extension KeychainError {
 
     public var description: String {
         switch self {
@@ -60,5 +58,4 @@ public enum KeychainError: Int, CaseIterable, CustomStringConvertible, Error, Eq
         case .userCancelled: return "KeychainError.userCancelled"
         }
     }
-
 }

@@ -13,36 +13,35 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+//  Changed in this fork: its layout, not what it does.
+//
 
 import Foundation
 
-
 @objc(VALCloudAccessibility)
 public enum CloudAccessibility: Int, CaseIterable, CustomStringConvertible, Equatable, Sendable {
-    /// Valet data can only be accessed while the device is unlocked. This attribute is recommended for data that only needs to be accessible while the application is in the foreground. Valet data with this attribute will migrate to a new device when using encrypted backups.
     case whenUnlocked = 1
-    /// Valet data cannot be accessed after a restart until the device has been unlocked once; data is accessible until the device is next rebooted. This attribute is recommended for data that needs to be accessible by background applications. Valet data with this attribute will migrate to a new device when using encrypted backups.
     case afterFirstUnlock = 2
 
-    // MARK: CustomStringConvertible
-    
+}
+
+extension CloudAccessibility {
+
     public var description: String {
         accessibility.description
     }
-    
-    // MARK: Public Properties
-    
+
     public var accessibility: Accessibility {
         switch self {
         case .whenUnlocked:
             return .whenUnlocked
+
         case .afterFirstUnlock:
             return .afterFirstUnlock
         }
     }
-    
+
     public var secAccessibilityAttribute: String {
         accessibility.secAccessibilityAttribute
     }
-
 }
